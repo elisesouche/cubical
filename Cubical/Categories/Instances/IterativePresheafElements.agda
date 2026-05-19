@@ -17,12 +17,12 @@ open import Cubical.Foundations.HLevels
 open Category
 open Functor
 
-module _ (ℓ ℓ' ℓV : Level) (C : Category ℓ ℓV) (F : Presheaf C ℓV) where
+module _ {ℓ ℓ' ℓV : Level} (C : Category ℓ ℓ') (F : Presheaf C ℓV) where
 
   ∫ob : Type (ℓ-max ℓ ℓV)
   ∫ob = Σ[ c ∈ C .ob ] (El⁰ (F ⟅ c ⟆))
 
-  ∫Hom[_,_] : ∫ob → ∫ob → Type ℓV
+  ∫Hom[_,_] : ∫ob → ∫ob → Type (ℓ-max ℓ' ℓV)
   ∫Hom[_,_] (c , x) (d , y) = Σ[ f ∈ C [ c , d ] ] (F ⟪ f ⟫) y ≡ x
 
   _∫⋆_ : {x y z : ∫ob} → ∫Hom[ x , y ] → ∫Hom[ y , z ] → ∫Hom[ x , z ]
