@@ -1,0 +1,267 @@
+module Cubical.Categories.WithFamilies.Presheaf where
+
+open import Cubical.Foundations.Prelude
+open import Cubical.Foundations.HLevels
+open import Cubical.Foundations.Equiv
+-- open import Cubical.Foundations.Isomorphism
+open import Cubical.Foundations.Transport
+-- open import Cubical.Foundations.Function
+-- open import Cubical.Foundations.GroupoidLaws
+
+-- open import Cubical.Data.Unit
+open import Cubical.Data.Sigma.Properties
+
+open import Cubical.Categories.Category
+open import Cubical.Categories.Functor
+open import Cubical.Categories.NaturalTransformation
+open import Cubical.Categories.Limits.Terminal
+
+open import Cubical.Categories.Instances.Sets
+open import Cubical.Categories.Instances.Functors
+
+import Cubical.Categories.Instances.Elements as Els
+open Els.Contravariant
+
+open import Cubical.Categories.WithFamilies.Base
+open import Cubical.Categories.Instances.Tarski
+
+open Functor
+
+private
+  variable ℓ ℓ' ℓ'' ℓ''' : Level
+
+module Elem {ℓ ℓ' ℓ'' ℓV : Level} {C : Category ℓ ℓ'} {Univ : Universe ℓ'' ℓV} where
+  open Category
+  open Universe Univ
+
+  module ElemBase (F : Functor (C ^op) (Universe.UCat Univ)) where
+
+    ∫ob : Type (ℓ-max ℓ ℓV)
+    ∫ob = Σ[ c ∈ C .ob ] (El (F ⟅ c ⟆))
+
+    private
+      ∫Hom[_,_] : ∫ob → ∫ob → Type (ℓ-max ℓ' ℓV)
+      ∫Hom[_,_] (c , x) (d , y) = Σ[ f ∈ C [ c , d ] ] (F ⟪ f ⟫) y ≡ x
+
+      _∫⋆_ : {x y z : ∫ob} → ∫Hom[ x , y ] → ∫Hom[ y , z ] → ∫Hom[ x , z ]
+      _∫⋆_ f g .fst = (f .fst) ⋆⟨ C ⟩ (g .fst)
+      _∫⋆_ {_} {_} {z} (f , p) (g , q) .snd =
+        funExt⁻ (F-seq F g f) (z .snd) ∙ (cong (F ⟪ f ⟫) q) ∙ p
+
+      ∫Hom≡ : {x y : ∫ob} {f g : ∫Hom[ x , y ]} → f .fst ≡ g .fst → f ≡ g
+      ∫Hom≡ {x} {y} {f = (f , p)} {g = (g , q)} eq =
+        ΣPathP (
+          eq ,
+          isProp→PathP
+            (λ i → isSetEl (F ⟅ x .fst ⟆) _ _)
+              p q)
+
+    ∫U : Category _ _
+    ∫U .ob = ∫ob
+    ∫U .Hom[_,_] = ∫Hom[_,_]
+    ∫U .id .fst = C .id
+    ∫U .id {x} .snd = funExt⁻ (F-id F) (x .snd)
+    ∫U ._⋆_ = _∫⋆_
+    ∫U .⋆IdL {x} {y} f = ∫Hom≡ (C .⋆IdL (f .fst))
+    ∫U .⋆IdR {x} {y} f = ∫Hom≡ (C .⋆IdR (f .fst))
+    ∫U .⋆Assoc f g h = ∫Hom≡ (C .⋆Assoc (f .fst) (g .fst) (h .fst))
+    ∫U .isSetHom {a} {b} = isSetΣSndProp (C .isSetHom) λ f → isSetEl (F ⟅ a .fst ⟆) _ _
+
+  open ElemBase
+
+  module ElemProp where
+    private
+      Psh = Functor (C ^op) UCat
+      PSH = FUNCTOR (C ^op) UCat
+
+    ∫-hom : {Γ Δ : Psh} → NatTrans Δ Γ → Functor (∫U Δ) (∫U Γ)
+    ∫-hom {Γ} {Δ} η   .F-ob (I , x) = I , η . NatTrans.N-ob I x
+    ∫-hom {Γ} {Δ} η .F-hom {I , x} {J , y} (f , p) = f , proof
+      where
+        proof : (Γ ⟪ f ⟫) (NatTrans.N-ob η J y) ≡ NatTrans.N-ob η I x
+        proof =
+              (Γ ⟪ f ⟫) (NatTrans.N-ob η J y)
+            ≡⟨ funExt⁻ (sym (η .NatTrans.N-hom f)) y ⟩
+              η .NatTrans.N-ob I (Δ .F-hom f y)
+            ≡⟨ cong _ p ⟩
+              η .NatTrans.N-ob I x
+            ∎
+    ∫-hom {Γ} {Δ} η .F-id = ΣPathP ( refl , isSetEl _ _ _ _ _)
+    ∫-hom {Γ} {Δ} η .F-seq f g = ΣPathP ( refl , isSetEl _ _ _ _ _)
+
+    -- TODO: generalize this style of proof of equality in Functor (∫U Δ) (∫U Γ)?
+    ∫-id : {Γ : Psh} → ∫-hom (idTrans Γ) ≡ Id
+    ∫-id {Γ} = Functor≡
+      (λ _ → refl)
+      (λ (f , p) → ΣPathP (refl , isSetEl _ _ _ _ _))
+
+    ∫-seq : {Γ Δ Ε : Psh } {f : NatTrans Γ Δ} {g : NatTrans Δ Ε}
+      → ∫-hom (f ⋆⟨ PSH ⟩ g) ≡ (∫-hom g) ∘F (∫-hom f)
+    ∫-seq = Functor≡
+      (λ _ → refl)
+      λ (f , p) → ΣPathP (refl , isSetEl _ _ _ _ _)
+
+
+open Elem
+open ElemBase
+open ElemProp
+
+module Internal
+    (Univ : Universe ℓ ℓ')
+    (C : Category ℓ'' ℓ''')
+  where
+
+  open Universe Univ
+
+  PSH : Category (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ''') (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
+  PSH = FUNCTOR (C ^op) UCat
+
+  Psh = PSH .Category.ob
+
+  PSH-TerminalObject : Psh
+  PSH-TerminalObject .F-ob x = Unit
+  PSH-TerminalObject .F-hom _ x = x
+  PSH-TerminalObject .F-id = refl
+  PSH-TerminalObject .F-seq _ _ = refl
+
+  PSH-Terminal : Terminal PSH
+  PSH-Terminal .fst = PSH-TerminalObject
+  PSH-Terminal .snd _ .fst .NatTrans.N-ob _ _ = isContrUnit .fst
+  PSH-Terminal .snd _ .fst .NatTrans.N-hom _ = refl
+  PSH-Terminal .snd _ .snd η = makeNatTransPath (funExt (λ I → funExt λ x → isContrUnit .snd (η .NatTrans.N-ob I x)))
+
+
+  -- morally, Ty = Cat[- , UCat] ∘ ∫, but we can't express that because Cat is a
+  -- wild category.
+  Ty : Functor (PSH ^op) (SET (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ'''))
+  Ty .F-ob Γ .fst = Functor (∫U Γ) UCat
+  Ty .F-ob Γ .snd = isSetFunctor isSetU
+  Ty .F-hom {Γ} {Δ} η σ = σ ∘F (∫-hom η)
+  Ty .F-id {Γ} = funExt goal
+    where
+      goal : (σ : Functor (∫U Γ) UCat) → (σ ∘F ∫-hom (Category.id PSH) ≡ σ)
+      goal σ =
+          σ ∘F ∫-hom (Category.id PSH)
+        ≡⟨ cong (λ F → σ ∘F F) ∫-id ⟩
+          σ ∘F Id
+        ≡⟨ F-lUnit ⟩
+          σ
+        ∎
+  Ty .F-seq {Γ} {Δ} {Ε} f g = funExt goal
+    where
+      goal : (σ : Functor (∫U Γ) UCat) → σ ∘F ∫-hom (g ⋆⟨ PSH ⟩ f) ≡  (σ ∘F ∫-hom f) ∘F ∫-hom g
+      goal σ =
+           σ ∘F ∫-hom (g ⋆⟨ PSH ⟩ f)
+        ≡⟨ cong (λ F → σ ∘F F) ∫-seq ⟩
+          σ ∘F ((∫-hom f) ∘F (∫-hom g))
+        ≡⟨ F-assoc ⟩
+          (σ ∘F ∫-hom f) ∘F ∫-hom g
+        ∎
+
+  module _ (Γ : Psh) (σ : Ty .F-ob Γ .fst) where
+    preTm : Type (ℓ-max ℓ' ℓ'')
+    preTm = (I : C .Category.ob) (x : El (Γ ⟅ I ⟆)) → El (σ ⟅ I , x ⟆)
+    isTm : preTm → Type (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
+    isTm M = {I J : C .Category.ob} {x : El (Γ ⟅ I ⟆)} {y : El (Γ ⟅ J ⟆)}
+        → (u : (∫U Γ) [ (J , y) , (I , x) ])
+        → σ .F-hom u (M J y) ≡ M I x
+    Tm : Type (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
+    Tm = Σ preTm isTm
+    isProp-isTm : (M : preTm) → isProp (isTm M)
+    isProp-isTm M p1 p2 i {I} {J} {x} {y} u = isSetEl _ _ _ (p1 u) (p2 u) i
+    isSetTm : isSet Tm
+    isSetTm = isSetΣSndProp (isSetΠ λ I → isSetΠ λ x → isSetEl _) isProp-isTm
+
+  Cat-CwF : CwF PSH (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ''') (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
+  Cat-CwF .CwF.emptyContext = PSH-Terminal
+  Cat-CwF .CwF.tyPresheaf = Ty
+
+  Cat-CwF .CwF.tmPresheaf .F-ob (Γ , σ) = (Tm Γ σ , isSetTm Γ σ)
+  Cat-CwF .CwF.tmPresheaf .F-hom (f , p) (M , _) .fst I x =
+    subst El (funExt⁻ (cong F-ob p) (I , x)) (M I (f .NatTrans.N-ob I x))
+  Cat-CwF .CwF.tmPresheaf .F-hom {Γ , σ} {Δ , τ} (f , p) (M , isTmM) .snd (g , q) =
+    {!!}
+  Cat-CwF .CwF.tmPresheaf .F-id {Γ , σ} i (M , isTmM) .fst I x = (goal ∙ fabian) i
+    where
+      idcomp : σ ≡ funcComp σ (∫-hom (Category.id (∫ Ty) {Γ , σ} .fst))
+      idcomp = sym (cong (λ a → σ ∘F a) ∫-id ∙ F-lUnit)
+      fabian :
+          subst El
+            (funExt⁻ (λ _ → F-ob σ) (I , x))
+            (M I x)
+        ≡
+          M I x
+      ass : Category.id (∫ Ty) {Γ , σ} .snd ≡ sym idcomp
+      ass = isSetFunctor isSetU (Ty .F-hom (Category.id (∫ Ty) {Γ , σ} .fst) σ) σ (Category.id (∫ Ty) .snd) (sym idcomp)
+      fabian = substRefl {B = El} (M I x)
+      fneq' :
+          (funExt⁻ (λ i → F-ob (Category.id (∫ Ty) {Γ , σ} .snd i)) (I , x))
+        ≡
+          (funExt⁻ (λ i → F-ob (sym idcomp i)) (I , x))
+
+      fneq' = cong (λ a → funExt⁻ (λ i → F-ob (a i)) (I , x)) ass
+      filler : ∀ i → sym idcomp i ≡ σ
+      filler i j = sym idcomp (i ∨ j)
+      filler' : cong F-ob (sym idcomp) ≡ refl
+      filler' = isSet→ isSetU (F-ob (funcComp σ (∫-hom (Category.id (∫ Ty) {Γ , σ} .fst)))) (F-ob σ) (cong (λ r → F-ob r) (sym idcomp)) refl
+      fneq :
+          (funExt⁻ (λ i → F-ob (sym idcomp i)) (I , x))
+        ≡
+          (funExt⁻ (λ _ → F-ob σ) (I , x))
+      fneq = cong (λ a → funExt⁻ a (I , x)) filler'
+      goal :
+          subst El
+            (funExt⁻ (λ i₁ → F-ob (Category.id (∫ Ty) {Γ , σ} .snd i₁)) (I , x))
+            (M I ((∫ Ty) .Category.id {Γ , σ} .fst .NatTrans.N-ob I x))
+        ≡
+          subst El
+            (funExt⁻ (λ _ → F-ob σ) (I , x))
+            (M I x)
+      goal = cong (λ a → subst El a (M I x)) (fneq' ∙ fneq)
+      -- goal =
+      --     subst El
+      --       (funExt⁻ (λ i₁ → F-ob (Category.id (∫ Ty) {Γ , σ} .snd i₁)) (I , x))
+      --       (M I (NatTrans.N-ob ((∫ Ty) .Category.id {Γ , σ} .fst) I x))
+      --   ≡⟨ refl ⟩
+      --     subst El
+      --       (funExt⁻ (λ i₁ → F-ob (Category.id (∫ Ty) {Γ , σ} .snd i₁)) (I , x))
+      --       (M I x)
+      --   -- ≡⟨ congP (λ i (path : σ ≡ idcomp i) → subst El
+      --   --     (funExt⁻ (λ i₁ → F-ob (path i₁)) (I , x))
+      --   --     (M I x)) {!(Ty .F-ob Γ .snd  σ σ {!(Category.id (∫ Ty) {Γ , σ} .snd)!} refl)!} ⟩
+      --   ≡⟨ (congP
+      --     (λ i (path : σ ≡ idcomp i) → subst El (funExt⁻ (λ i → path i .F-ob) (I , x)) (M I x))
+      --     (isSet→SquareP ? ? ? ? ?)
+      --   ) ⟩
+      --     subst El
+      --       (funExt⁻ (λ i₁ → F-ob (refl {x = σ} i₁)) (I , x))
+      --       (M I x)
+      --   ≡⟨ refl ⟩
+      --     subst El
+      --       (funExt⁻ (λ _ → F-ob σ) (I , x))
+      --       (M I x)
+      --   ≡⟨ substRefl {B = El} (M I x) ⟩
+      --     M I x
+      --   ∎
+  Cat-CwF .CwF.tmPresheaf .F-id i (M , isTmM) .snd = {!!}
+  Cat-CwF .CwF.tmPresheaf .F-seq = {!!}
+
+
+  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-ob I = Sig (Γ .F-ob I) (λ x → σ .F-ob (I , x))
+  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-hom {I} {J} f x = {!!}
+      -- x' : Σ[ x ∈ El (Γ .F-ob I) ] El (σ I x)
+      -- x' = SigIso (Γ .F-ob I) (σ I) .fst x
+      -- x'' : Σ[ x ∈ El (Γ .F-ob J) ] El (σ J x)
+      -- x'' .fst = Γ .F-hom f (x' .fst)
+      -- x'' .snd = {!x' .snd!}
+  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-id = {!!}
+  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-seq = {!!}
+  Cat-CwF .CwF.ctxExtFunctor .F-hom = {!!}
+  Cat-CwF .CwF.ctxExtFunctor .F-id = {!!}
+  Cat-CwF .CwF.ctxExtFunctor .F-seq = {!!}
+
+  Cat-CwF .CwF.ctxExtEquiv = {!!}
+
+  Cat-CwF .CwF.special-ty-rev-assoc-proof = {!!}
+
+  Cat-CwF .CwF.ctxExtEquivNat = {!!}
