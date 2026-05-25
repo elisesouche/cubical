@@ -49,7 +49,7 @@ record CwF (C : Category ℓ ℓ') (ℓTy ℓTm : Level) : Type (ℓ-suc (ℓ-ma
         tyPresheaf : Presheaf C ℓTy
 
     ∫Ty : Category (ℓ-max ℓ ℓTy) (ℓ-max ℓ' ℓTy)
-    ∫Ty = ∫ᴾ tyPresheaf
+    ∫Ty = ∫ tyPresheaf
 
     Ty : Ctx → Type ℓTy
     Ty Γ = (tyPresheaf ⟅ Γ ⟆) .fst
