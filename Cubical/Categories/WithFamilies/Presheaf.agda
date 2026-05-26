@@ -101,6 +101,7 @@ module Elem {ℓ ℓ' ℓ'' ℓV : Level} {C : Category ℓ ℓ'} {Univ : Univer
 
 open import Cubical.Categories.SmallCategory
 open import Cubical.Categories.Instances.SmallCategories
+open import Cubical.Categories.Functors.Op
 module _ {ℓ ℓ' ℓ'' ℓV : Level} {C : SmallCategory ℓ ℓ'} {Univ : Universe ℓ'' ℓV} where
   open Universe Univ
   ∫-Functor : Functor (FUNCTOR (C .fst ^op) UCat) (SmallCatCat (ℓ-max ℓ ℓV) (ℓ-max ℓ' ℓV))
@@ -179,6 +180,31 @@ module Internal
     isProp-isTm M p1 p2 i {I} {J} {x} {y} u = isSetEl _ _ _ (p1 u) (p2 u) i
     isSetTm : isSet Tm
     isSetTm = isSetΣSndProp (isSetΠ λ I → isSetΠ λ x → isSetEl _) isProp-isTm
+
+  -- TODO this is a functor between two categories where objects are either packed or unpacked Sig
+  liftEl : ∀ {A B C D} →
+    ((Σ[ x ∈ El A ] El (B x)) → (Σ[ x ∈ El C ] El (D x)))
+    → El (Sig A B) → El (Sig C D)
+  liftEl f x = invEq (SigIso _ _) (f (SigIso _ _ .fst x))
+
+  liftEl-id : ∀ {A B x} → liftEl {A} {B} {A} {B} (λ x → x) x ≡ x
+  liftEl-id {A} {B} {x} = retEq (SigIso _ _) x
+
+  liftEl-seq : ∀ {A B C D C' D'} f g {x} → liftEl {C} {D} {C'} {D'} f (liftEl g x) ≡ liftEl {A} {B} {C'} {D'} (λ x → f (g x)) x
+  liftEl-seq f g {x} =
+    cong (λ a → invEq (SigIso _ _) (f a)) (secEq (SigIso _ _) _)
+
+  _⋅_ : (Γ : Psh) → (σ : Ty .F-ob Γ .fst) → Psh
+  (Γ ⋅ σ) .F-ob I = Sig (Γ .F-ob I) (λ x → σ .F-ob (I , x))
+  (Γ ⋅ σ) .F-hom f = liftEl λ x →
+    (Γ .F-hom f (x .fst)) , (σ .F-hom (f , refl) (x .snd))
+  (Γ ⋅ σ) .F-id = {!!}
+  (Γ ⋅ σ) .F-seq = {!!}
+
+  proj : ∀ Γ σ → NatTrans (Γ ⋅ σ) Γ
+  proj Γ σ .NatTrans.N-ob I x = SigIso _ _ .fst x .fst
+  proj Γ σ .NatTrans.N-hom {I} {J} f = funExt λ x →
+    {!!}
 
   Cat-CwF : CwF PSH (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ''') (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
   Cat-CwF .CwF.emptyContext = PSH-Terminal
@@ -263,24 +289,64 @@ module Internal
   Cat-CwF .CwF.tmPresheaf .F-id i (M , isTmM) .snd = {!!}
   Cat-CwF .CwF.tmPresheaf .F-seq = {!!}
 
-
   Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-ob I = Sig (Γ .F-ob I) (λ x → σ .F-ob (I , x))
-  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-hom {I} {J} f x = goal
-    where
-      x' : Σ[ x ∈ El (Γ .F-ob I) ] El (σ ⟅ I , x ⟆)
-      x' = SigIso (Γ .F-ob I) (λ x → σ ⟅ I , x ⟆) .fst x
-      x'' : Σ[ x ∈ El (Γ .F-ob J) ] El (σ ⟅ J , x ⟆)
-      x'' .fst = Γ .F-hom f (x' .fst)
-      x'' .snd = {!!}
-        where
-          morph : ∫U Γ [ (I , x' .fst) , (J , {!!}) ]
-          morph .fst = {!!}
-          morph .snd = {!!}
-      goal : El (Sig (Γ .F-ob J) (λ x₁ → σ .F-ob (J , x₁)))
-      goal = equivToIso (SigIso _ _) .Iso.inv x''
-  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-id = {!!}
+  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-hom {I} {J} f = liftEl λ x →
+    (Γ .F-hom f (x .fst)) , (σ .F-hom (f , refl) (x .snd))
+  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-id {I} = funExt λ x →
+      liftEl
+        (λ x₁ →
+           Γ .F-hom (Category.id C) (x₁ .fst) ,
+           σ .F-hom (C .Category.id , refl) (x₁ .snd))
+      x
+    ≡⟨ {!!} ⟩
+      liftEl
+        (λ x₁ →
+           (x₁ .fst) ,
+           (x₁ .snd))
+      x
+    ≡⟨ liftEl-id ⟩
+      x
+    ∎
   Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-seq = {!!}
-  Cat-CwF .CwF.ctxExtFunctor .F-hom = {!!}
+  Cat-CwF .CwF.ctxExtFunctor .F-hom {Γ , σ} {Δ , τ} (f , p) .NatTrans.N-ob I = liftEl λ x →
+      f .NatTrans.N-ob I (x .fst)
+    , subst El (funExt⁻ (cong F-ob (sym p)) (I , x .fst)) (x .snd)
+
+  Cat-CwF .CwF.ctxExtFunctor .F-hom {Γ , σ} {Δ , τ} (η , p) .NatTrans.N-hom {I} {J} f = funExt λ x →
+      (
+        (liftEl (λ x₁ →
+          Γ .F-hom f (x₁ .fst) ,
+          σ .F-hom (f , (λ _ → F-hom Γ f (x₁ .fst))) (x₁ .snd)))
+      ⋆⟨ UCat ⟩
+        (liftEl (λ x₁ →
+          NatTrans.N-ob η J (x₁ .fst) ,
+          subst El (funExt⁻ (λ i → F-ob (p (~ i))) (J , x₁ .fst)) (x₁ .snd))))
+      x
+    ≡⟨ sym (liftEl-seq ((λ x₁ →
+                            Γ .F-hom f (x₁ .fst) ,
+                            σ .F-hom (f , (λ _ → F-hom Γ f (x₁ .fst))) (x₁ .snd))
+                         {!!}) (λ x₁ →
+          NatTrans.N-ob η J (x₁ .fst) ,
+          subst El (funExt⁻ (λ i → F-ob (p (~ i))) (J , x₁ .fst)) (x₁ .snd))) ⟩
+      (liftEl (λ x₁ →
+        ((λ x₁ →
+          Γ .F-hom f (x₁ .fst) ,
+          σ .F-hom (f , (λ _ → F-hom Γ f (x₁ .fst))) (x₁ .snd))
+        (
+          NatTrans.N-ob η J (x₁ .fst) ,
+          subst El (funExt⁻ (λ i → F-ob (p (~ i))) (J , x₁ .fst)) (x₁ .snd)))))
+      x
+    ≡⟨ {!!} ⟩
+      (
+        (liftEl (λ x₁ →
+          NatTrans.N-ob η I (x₁ .fst) ,
+          subst El (funExt⁻ (λ i → F-ob (p (~ i))) (I , x₁ .fst)) (x₁ .snd)))
+      ⋆⟨ UCat ⟩
+        (liftEl (λ x₁ →
+          Δ .F-hom f (x₁ .fst) ,
+          τ .F-hom (f , (λ _ → F-hom Δ f (x₁ .fst))) (x₁ .snd))))
+      x
+    ∎
   Cat-CwF .CwF.ctxExtFunctor .F-id = {!!}
   Cat-CwF .CwF.ctxExtFunctor .F-seq = {!!}
 
