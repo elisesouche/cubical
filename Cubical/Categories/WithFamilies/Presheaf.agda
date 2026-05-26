@@ -73,7 +73,7 @@ module Elem {ℓ ℓ' ℓ'' ℓV : Level} {C : Category ℓ ℓ'} {Univ : Univer
       PSH = FUNCTOR (C ^op) UCat
 
     ∫-hom : {Γ Δ : Psh} → NatTrans Δ Γ → Functor (∫U Δ) (∫U Γ)
-    ∫-hom {Γ} {Δ} η   .F-ob (I , x) = I , η . NatTrans.N-ob I x
+    ∫-hom {Γ} {Δ} η .F-ob (I , x) = I , η . NatTrans.N-ob I x
     ∫-hom {Γ} {Δ} η .F-hom {I , x} {J , y} (f , p) = f , proof
       where
         proof : (Γ ⟪ f ⟫) (NatTrans.N-ob η I x) ≡ NatTrans.N-ob η J y
@@ -99,6 +99,16 @@ module Elem {ℓ ℓ' ℓ'' ℓV : Level} {C : Category ℓ ℓ'} {Univ : Univer
       (λ _ → refl)
       λ (f , p) → ΣPathP (refl , isSetEl _ _ _ _ _)
 
+open import Cubical.Categories.SmallCategory
+open import Cubical.Categories.Instances.SmallCategories
+module _ {ℓ ℓ' ℓ'' ℓV : Level} {C : SmallCategory ℓ ℓ'} {Univ : Universe ℓ'' ℓV} where
+  open Universe Univ
+  ∫-Functor : Functor (FUNCTOR (C .fst ^op) UCat) (SmallCatCat (ℓ-max ℓ ℓV) (ℓ-max ℓ' ℓV))
+  ∫-Functor .F-ob F .fst = Elem.ElemBase.∫U F
+  ∫-Functor .F-ob F .snd = isSetΣ (C .snd) λ x → isSetEl _
+  ∫-Functor .F-hom = Elem.ElemProp.∫-hom
+  ∫-Functor .F-id = Elem.ElemProp.∫-id
+  ∫-Functor .F-seq _ _ = Elem.ElemProp.∫-seq
 
 open Elem
 open ElemBase
