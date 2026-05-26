@@ -204,7 +204,10 @@ module Internal
   proj : ∀ Γ σ → NatTrans (Γ ⋅ σ) Γ
   proj Γ σ .NatTrans.N-ob I x = SigIso _ _ .fst x .fst
   proj Γ σ .NatTrans.N-hom {I} {J} f = funExt λ x →
-    {!!}
+    cong (λ a → a .fst)
+      (secEq (SigIso _ _)
+        ((Γ .F-hom f (SigIso _ _ .fst x .fst))
+        , (σ .F-hom (f , refl) (SigIso _ _ .fst x .snd))))
 
   Cat-CwF : CwF PSH (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ''') (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
   Cat-CwF .CwF.emptyContext = PSH-Terminal
