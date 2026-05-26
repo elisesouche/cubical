@@ -41,20 +41,16 @@ module Elem {ℓ ℓ' ℓ'' ℓV : Level} {C : Category ℓ ℓ'} {Univ : Univer
 
     private
       ∫Hom[_,_] : ∫ob → ∫ob → Type (ℓ-max ℓ' ℓV)
-      ∫Hom[_,_] (c , x) (d , y) = Σ[ f ∈ C [ c , d ] ] (F ⟪ f ⟫) y ≡ x
+      ∫Hom[_,_] (c , x) (d , y) = Σ[ f ∈ C [ d , c ] ] (F ⟪ f ⟫) x ≡ y
 
       _∫⋆_ : {x y z : ∫ob} → ∫Hom[ x , y ] → ∫Hom[ y , z ] → ∫Hom[ x , z ]
-      _∫⋆_ f g .fst = (f .fst) ⋆⟨ C ⟩ (g .fst)
-      _∫⋆_ {_} {_} {z} (f , p) (g , q) .snd =
-        funExt⁻ (F-seq F g f) (z .snd) ∙ (cong (F ⟪ f ⟫) q) ∙ p
+      _∫⋆_ f g .fst = (g .fst) ⋆⟨ C ⟩ (f .fst)
+      _∫⋆_ {x} {y} {z} (f , p) (g , q) .snd =
+        funExt⁻ (F-seq F f g) (x .snd) ∙ cong (F .F-hom g) p ∙ q
 
       ∫Hom≡ : {x y : ∫ob} {f g : ∫Hom[ x , y ]} → f .fst ≡ g .fst → f ≡ g
       ∫Hom≡ {x} {y} {f = (f , p)} {g = (g , q)} eq =
-        ΣPathP (
-          eq ,
-          isProp→PathP
-            (λ i → isSetEl (F ⟅ x .fst ⟆) _ _)
-              p q)
+        ΣPathP (eq , (isProp→PathP (λ i → isSetEl (F-ob F (y .fst)) _ _) p q))
 
     ∫U : Category _ _
     ∫U .ob = ∫ob
@@ -62,10 +58,12 @@ module Elem {ℓ ℓ' ℓ'' ℓV : Level} {C : Category ℓ ℓ'} {Univ : Univer
     ∫U .id .fst = C .id
     ∫U .id {x} .snd = funExt⁻ (F-id F) (x .snd)
     ∫U ._⋆_ = _∫⋆_
-    ∫U .⋆IdL {x} {y} f = ∫Hom≡ (C .⋆IdL (f .fst))
-    ∫U .⋆IdR {x} {y} f = ∫Hom≡ (C .⋆IdR (f .fst))
-    ∫U .⋆Assoc f g h = ∫Hom≡ (C .⋆Assoc (f .fst) (g .fst) (h .fst))
-    ∫U .isSetHom {a} {b} = isSetΣSndProp (C .isSetHom) λ f → isSetEl (F ⟅ a .fst ⟆) _ _
+    ∫U .⋆IdL {x} {y} f = ∫Hom≡ (C .⋆IdR (f .fst))
+    ∫U .⋆IdR {x} {y} f = ∫Hom≡ (C .⋆IdL (f .fst))
+    ∫U .⋆Assoc f g h =
+      ∫Hom≡ ((C ^op) .⋆Assoc (f .fst) (g .fst) (h .fst))
+    ∫U .isSetHom {a} {b} =
+      isSetΣSndProp (C .isSetHom) λ f → isSetEl (F-ob F (b .fst)) _ _
 
   open ElemBase
 
@@ -78,13 +76,13 @@ module Elem {ℓ ℓ' ℓ'' ℓV : Level} {C : Category ℓ ℓ'} {Univ : Univer
     ∫-hom {Γ} {Δ} η   .F-ob (I , x) = I , η . NatTrans.N-ob I x
     ∫-hom {Γ} {Δ} η .F-hom {I , x} {J , y} (f , p) = f , proof
       where
-        proof : (Γ ⟪ f ⟫) (NatTrans.N-ob η J y) ≡ NatTrans.N-ob η I x
+        proof : (Γ ⟪ f ⟫) (NatTrans.N-ob η I x) ≡ NatTrans.N-ob η J y
         proof =
-              (Γ ⟪ f ⟫) (NatTrans.N-ob η J y)
-            ≡⟨ funExt⁻ (sym (η .NatTrans.N-hom f)) y ⟩
-              η .NatTrans.N-ob I (Δ .F-hom f y)
+              (Γ ⟪ f ⟫) (NatTrans.N-ob η I x)
+            ≡⟨ funExt⁻ (sym (η .NatTrans.N-hom f)) x ⟩
+              η .NatTrans.N-ob J (Δ .F-hom f x)
             ≡⟨ cong _ p ⟩
-              η .NatTrans.N-ob I x
+              η .NatTrans.N-ob J y
             ∎
     ∫-hom {Γ} {Δ} η .F-id = ΣPathP ( refl , isSetEl _ _ _ _ _)
     ∫-hom {Γ} {Δ} η .F-seq f g = ΣPathP ( refl , isSetEl _ _ _ _ _)
