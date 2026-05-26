@@ -3,7 +3,7 @@ module Cubical.Categories.WithFamilies.Presheaf where
 open import Cubical.Foundations.Prelude
 open import Cubical.Foundations.HLevels
 open import Cubical.Foundations.Equiv
--- open import Cubical.Foundations.Isomorphism
+open import Cubical.Foundations.Isomorphism
 open import Cubical.Foundations.Transport
 -- open import Cubical.Foundations.Function
 -- open import Cubical.Foundations.GroupoidLaws
@@ -179,8 +179,16 @@ module Internal
   Cat-CwF .CwF.tmPresheaf .F-ob (Γ , σ) = (Tm Γ σ , isSetTm Γ σ)
   Cat-CwF .CwF.tmPresheaf .F-hom (f , p) (M , _) .fst I x =
     subst El (funExt⁻ (cong F-ob p) (I , x)) (M I (f .NatTrans.N-ob I x))
-  Cat-CwF .CwF.tmPresheaf .F-hom {Γ , σ} {Δ , τ} (f , p) (M , isTmM) .snd (g , q) =
-    {!!}
+  Cat-CwF .CwF.tmPresheaf .F-hom {Γ , σ} {Δ , τ} (f , p) (M , isTmM) .snd {I} {J} {x} {y} (g , q) =
+      τ .F-hom (g , q)
+        (subst El
+          (funExt⁻ (λ i → F-ob (p i)) (J , y))
+          (M J (NatTrans.N-ob f J y)))
+    ≡⟨ {!!} ⟩
+      subst El
+        (funExt⁻ (λ i → F-ob (p i)) (I , x))
+        (M I (NatTrans.N-ob f I x))
+    ∎
   Cat-CwF .CwF.tmPresheaf .F-id {Γ , σ} i (M , isTmM) .fst I x = (goal ∙ fabian) i
     where
       idcomp : σ ≡ funcComp σ (∫-hom (Category.id (∫ Ty) {Γ , σ} .fst))
@@ -209,6 +217,7 @@ module Internal
         ≡
           (funExt⁻ (λ _ → F-ob σ) (I , x))
       fneq = cong (λ a → funExt⁻ a (I , x)) filler'
+      f = fneq' ∙ fneq
       goal :
           subst El
             (funExt⁻ (λ i₁ → F-ob (Category.id (∫ Ty) {Γ , σ} .snd i₁)) (I , x))
@@ -217,7 +226,7 @@ module Internal
           subst El
             (funExt⁻ (λ _ → F-ob σ) (I , x))
             (M I x)
-      goal = cong (λ a → subst El a (M I x)) (fneq' ∙ fneq)
+      goal = cong (λ a → subst El a (M I x)) f
       -- goal =
       --     subst El
       --       (funExt⁻ (λ i₁ → F-ob (Category.id (∫ Ty) {Γ , σ} .snd i₁)) (I , x))
@@ -248,20 +257,27 @@ module Internal
 
 
   Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-ob I = Sig (Γ .F-ob I) (λ x → σ .F-ob (I , x))
-  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-hom {I} {J} f x = {!!}
-      -- x' : Σ[ x ∈ El (Γ .F-ob I) ] El (σ I x)
-      -- x' = SigIso (Γ .F-ob I) (σ I) .fst x
-      -- x'' : Σ[ x ∈ El (Γ .F-ob J) ] El (σ J x)
-      -- x'' .fst = Γ .F-hom f (x' .fst)
-      -- x'' .snd = {!x' .snd!}
+  Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-hom {I} {J} f x = goal
+    where
+      x' : Σ[ x ∈ El (Γ .F-ob I) ] El (σ ⟅ I , x ⟆)
+      x' = SigIso (Γ .F-ob I) (λ x → σ ⟅ I , x ⟆) .fst x
+      x'' : Σ[ x ∈ El (Γ .F-ob J) ] El (σ ⟅ J , x ⟆)
+      x'' .fst = Γ .F-hom f (x' .fst)
+      x'' .snd = {!!}
+        where
+          morph : ∫U Γ [ (I , x' .fst) , (J , {!!}) ]
+          morph .fst = {!!}
+          morph .snd = {!!}
+      goal : El (Sig (Γ .F-ob J) (λ x₁ → σ .F-ob (J , x₁)))
+      goal = equivToIso (SigIso _ _) .Iso.inv x''
   Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-id = {!!}
   Cat-CwF .CwF.ctxExtFunctor .F-ob (Γ , σ) .F-seq = {!!}
   Cat-CwF .CwF.ctxExtFunctor .F-hom = {!!}
   Cat-CwF .CwF.ctxExtFunctor .F-id = {!!}
   Cat-CwF .CwF.ctxExtFunctor .F-seq = {!!}
 
-  Cat-CwF .CwF.ctxExtEquiv = {!!}
+  Cat-CwF .CwF.ctxExtEquiv Γ Δ A = {!!}
 
-  Cat-CwF .CwF.special-ty-rev-assoc-proof = {!!}
+  Cat-CwF .CwF.special-ty-rev-assoc-proof Γ Γ' Δ A σ τ M = {!!}
 
   Cat-CwF .CwF.ctxExtEquivNat = {!!}
