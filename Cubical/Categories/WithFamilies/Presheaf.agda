@@ -198,8 +198,14 @@ module Internal
   (Γ ⋅ σ) .F-ob I = Sig (Γ .F-ob I) (λ x → σ .F-ob (I , x))
   (Γ ⋅ σ) .F-hom f = liftEl λ x →
     (Γ .F-hom f (x .fst)) , (σ .F-hom (f , refl) (x .snd))
-  (Γ ⋅ σ) .F-id = {!!}
+  (Γ ⋅ σ) .F-id {I} = funExt λ x → {!!}
   (Γ ⋅ σ) .F-seq = {!!}
+
+  -⋅--hom : ∀ {ty1 ty2} (f : (∫ Ty) [ ty1 , ty2 ]) → PSH [ (ty1 .fst) ⋅ (ty1 .snd)  , (ty2 .fst) ⋅ (ty2 .snd)]
+  -⋅--hom {Γ , σ} {Δ , τ} (f , p) .NatTrans.N-ob I = liftEl λ x →
+      f .NatTrans.N-ob I (x .fst)
+    , subst El (funExt⁻ (cong F-ob (sym p)) (I , x .fst)) (x .snd)
+  -⋅--hom {Γ , σ} {Δ , τ} (f , p) .NatTrans.N-hom = {!!}
 
   proj : ∀ Γ σ → NatTrans (Γ ⋅ σ) Γ
   proj Γ σ .NatTrans.N-ob I x = SigIso _ _ .fst x .fst
@@ -208,6 +214,40 @@ module Internal
       (secEq (SigIso _ _)
         ((Γ .F-hom f (SigIso _ _ .fst x .fst))
         , (σ .F-hom (f , refl) (SigIso _ _ .fst x .snd))))
+
+  retractC : ∀ {ℓ ℓ'} {C : Category ℓ ℓ'} {x} {y} → (f : C [ x , y ]) → Type ℓ'
+  retractC {ℓ} {ℓ'} {C} {x} {y} f = Σ[ inv ∈ C [ y , x ] ] inv ⋆⟨ C ⟩ f ≡ C .Category.id
+
+  module _ where
+    open NatTrans
+
+    Tm' : ∀ Γ σ → Type (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
+    Tm' Γ σ = retractC {C = PSH} (proj Γ σ)
+    isSetTm' : ∀ Γ σ → isSet (Tm' Γ σ)
+    isSetTm' Γ σ = isSetΣSndProp (Category.isSetHom PSH) λ M → Category.isSetHom PSH _ _
+
+    Tm≃Tm' : ∀ Γ σ → Tm' Γ σ ≃ Tm Γ σ
+
+    Tm-fst : ∀ {Γ} {σ} (M : Tm' Γ σ) I x → SigIso _ _ .fst (M .fst .N-ob I x) .fst ≡ x
+    Tm-fst {Γ} {σ} M I x = funExt⁻ (funExt⁻ (cong N-ob (M .snd)) I) x
+
+    Tm'-hom : ∀ {x} {y} (f : (∫ Ty) [ y , x ]) → Tm' (x .fst) (x .snd) → Tm' (y .fst) (y .snd)
+    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-ob I x = invEq (SigIso _ _) (x , x₂-τ)
+      where
+        -- TODO factor this out (it is a liftEl and we can merge the substs)
+        Mx : El (Sig (Γ .F-ob I) (λ x₁ → σ .F-ob (I , x₁)))
+        Mx = (M .fst .N-ob I (η .N-ob I x))
+        Mx' : Σ[ x₁ ∈ El (Γ .F-ob I)] El (σ .F-ob (I , x₁))
+        Mx' = SigIso _ _ .fst Mx
+        ass : Mx' .fst ≡ η .N-ob I x
+        ass = Tm-fst M I _
+        x₂ = subst (λ x → El (σ .F-ob (I , x))) ass (Mx' .snd)
+        x₂-τ = subst El (funExt⁻ (cong F-ob p) _) x₂
+
+    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-hom f = {!!}
+    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .snd = makeNatTransPath (funExt λ I → funExt λ x →
+      -- TODO isn't this the proof that proj is natural?
+      cong (λ a → a .fst) (secEq (SigIso _ _) (x , _)))
 
   Cat-CwF : CwF PSH (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ''') (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
   Cat-CwF .CwF.emptyContext = PSH-Terminal
