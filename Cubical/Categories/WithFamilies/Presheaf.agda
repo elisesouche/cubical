@@ -241,23 +241,22 @@ module Internal
       → PathP (λ i → El (B (fst≡ i))) (x' .snd) (y' .snd)
       → x ≡ y
     SigPathP {A} {B} {x} {y} fst≡ snd≡ = SigIso-inj (ΣPathP (fst≡ , snd≡))
-    Tm'-hom : ∀ {x} {y} (f : (∫ Ty) [ y , x ]) → Tm' (x .fst) (x .snd) → Tm' (y .fst) (y .snd)
-    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-ob I x = invEq (SigIso _ _) (x , x₂-τ)
-      where
-        -- TODO factor this out (it is a liftEl and we can merge the substs)
-        Mx : El (Sig (Γ .F-ob I) (λ x₁ → σ .F-ob (I , x₁)))
-        Mx = (M .fst .N-ob I (η .N-ob I x))
-        Mx' : Σ[ x₁ ∈ El (Γ .F-ob I)] El (σ .F-ob (I , x₁))
-        Mx' = SigIso _ _ .fst Mx
-        ass : Mx' .fst ≡ η .N-ob I x
-        ass = Tm-fst M I _
-        x₂ = subst (λ x → El (σ .F-ob (I , x))) ass (Mx' .snd)
-        x₂-τ = subst El (funExt⁻ (cong F-ob p) _) x₂
 
-    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-hom f = {!!}
+    Tm'-hom : ∀ {x} {y} (f : (∫ Ty) [ y , x ]) → Tm' (x .fst) (x .snd) → Tm' (y .fst) (y .snd)
+    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-ob I x =
+      -- we can't use liftEl: if you do `call f x = f x` then do `call (λ x →
+      -- BODY) a`, you don't have x = a in BODY. But here we need that.
+      invEq (SigIso _ _) (x , subst El (q₁ ∙ q₂) (x' .snd))
+      where
+        Mx = M .fst .N-ob I (η .N-ob I x)
+        x' = SigIso _ _ .fst Mx
+        q₁ = cong (λ z → σ .F-ob (I , z)) (Tm-fst M I _)
+        q₂ = funExt⁻ (cong F-ob p) (I , x)
+
+    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-hom {I} {J} f = funExt λ x → SigPathP {!!} {!!}
     Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .snd = makeNatTransPath (funExt λ I → funExt λ x →
       -- TODO isn't this the proof that proj is natural?
-      cong (λ a → a .fst) (secEq (SigIso _ _) (x , _)))
+      cong fst (secEq (SigIso _ _) (x , _)))
 
   Cat-CwF : CwF PSH (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ''') (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
   Cat-CwF .CwF.emptyContext = PSH-Terminal
