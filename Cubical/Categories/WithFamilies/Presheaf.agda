@@ -231,6 +231,16 @@ module Internal
     Tm-fst : ∀ {Γ} {σ} (M : Tm' Γ σ) I x → SigIso _ _ .fst (M .fst .N-ob I x) .fst ≡ x
     Tm-fst {Γ} {σ} M I x i =  M .snd i .N-ob I x
 
+    SigIso-inj : ∀ {A} {B} {x y : El (Sig A B)} → SigIso _ _ .fst x ≡ SigIso _ _ .fst y → x ≡ y
+    SigIso-inj {A} {B} {x} {y} p = isoFunInjective (equivToIso (SigIso _ _)) x y p
+    SigPathP : ∀ {A} {B} {x y : El (Sig A B)} →
+      let x' = SigIso _ _ .fst x
+          y' = SigIso _ _ .fst y
+      in
+      (fst≡ : x' .fst ≡ y' .fst)
+      → PathP (λ i → El (B (fst≡ i))) (x' .snd) (y' .snd)
+      → x ≡ y
+    SigPathP {A} {B} {x} {y} fst≡ snd≡ = SigIso-inj (ΣPathP (fst≡ , snd≡))
     Tm'-hom : ∀ {x} {y} (f : (∫ Ty) [ y , x ]) → Tm' (x .fst) (x .snd) → Tm' (y .fst) (y .snd)
     Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-ob I x = invEq (SigIso _ _) (x , x₂-τ)
       where
