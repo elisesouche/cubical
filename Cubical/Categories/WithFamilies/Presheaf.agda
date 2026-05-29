@@ -229,7 +229,7 @@ module Internal
     Tm≃Tm' : ∀ Γ σ → Tm' Γ σ ≃ Tm Γ σ
 
     Tm-fst : ∀ {Γ} {σ} (M : Tm' Γ σ) I x → SigIso _ _ .fst (M .fst .N-ob I x) .fst ≡ x
-    Tm-fst {Γ} {σ} M I x = funExt⁻ (funExt⁻ (cong N-ob (M .snd)) I) x
+    Tm-fst {Γ} {σ} M I x i =  M .snd i .N-ob I x
 
     Tm'-hom : ∀ {x} {y} (f : (∫ Ty) [ y , x ]) → Tm' (x .fst) (x .snd) → Tm' (y .fst) (y .snd)
     Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-ob I x = invEq (SigIso _ _) (x , x₂-τ)
