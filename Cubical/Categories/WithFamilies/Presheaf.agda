@@ -181,7 +181,13 @@ module Internal
     isSetTm : isSet Tm
     isSetTm = isSetΣSndProp (isSetΠ λ I → isSetΠ λ x → isSetEl _) isProp-isTm
 
-  -- TODO this is a functor between two categories where objects are either packed or unpacked Sig
+  -- TODO this is a functor between two categories where objects are either
+  -- packed or unpacked Sig. packing Sig is a monad, liftEl is the
+  -- functoriality:
+  -- - on object Σ[a ∈ El A] El (B a) is El (Sig A B)
+  -- - on morphisms= liftEl
+  -- - pure = SigIso
+  -- - (x : El (Sig A B) >>= (f : Σ[a ∈ El A] El (B a) → El (Sig C D)) = f ∘ inv SigIso
   liftEl : ∀ {A B C D} →
     ((Σ[ x ∈ El A ] El (B x)) → (Σ[ x ∈ El C ] El (D x)))
     → El (Sig A B) → El (Sig C D)
@@ -194,6 +200,16 @@ module Internal
   liftEl-seq f g {x} =
     cong (λ a → invEq (SigIso _ _) (f a)) (secEq (SigIso _ _) _)
 
+  module SigIsoMonad where
+    open import Cubical.Categories.Instances.FullSubcategory
+    record IsSig (X : hSet ℓ') : Type (ℓ-max ℓ (ℓ-suc ℓ')) where
+      field
+        A : U
+        B : El A → U
+        eq : X .fst ≡ El (Sig A B)
+    SigCategory : Category (ℓ-max ℓ (ℓ-suc ℓ')) ℓ'
+    SigCategory = FullSubcategory (SET ℓ') IsSig
+
   _⋅_ : (Γ : Psh) → (σ : Ty .F-ob Γ .fst) → Psh
   (Γ ⋅ σ) .F-ob I = Sig (Γ .F-ob I) (λ x → σ .F-ob (I , x))
   (Γ ⋅ σ) .F-hom f = liftEl λ x →
@@ -205,7 +221,7 @@ module Internal
   -⋅--hom {Γ , σ} {Δ , τ} (f , p) .NatTrans.N-ob I = liftEl λ x →
       f .NatTrans.N-ob I (x .fst)
     , subst El (funExt⁻ (cong F-ob (sym p)) (I , x .fst)) (x .snd)
-  -⋅--hom {Γ , σ} {Δ , τ} (f , p) .NatTrans.N-hom = {!!}
+  -⋅--hom {Γ , σ} {Δ , τ} (f , p) .NatTrans.N-hom sub = {!!}
 
   proj : ∀ Γ σ → NatTrans (Γ ⋅ σ) Γ
   proj Γ σ .NatTrans.N-ob I x = SigIso _ _ .fst x .fst
@@ -265,9 +281,43 @@ module Internal
         q₁ = cong (λ z → σ .F-ob (I , z)) (Tm-fst M I _)
         q₂ = funExt⁻ (cong F-ob p) (I , x)
 
-    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-hom {I} {J} f = funExt λ x → SigPathP
-      (cong (λ t → SigIso _ _ .fst t .fst) {!!})
-      {!!}
+    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-hom {I} {J} f i x = SigPathP fst≡ snd≡ i
+      where
+        A : U
+        A = Δ .F-ob J
+        B : El A → U
+        B v = τ .F-ob (J , v)
+        uΔ : (∫U Δ) [ (I , x) , (J , Δ .F-hom f x) ]
+        uΔ = f , refl
+        -- `q₂` is the object-level component of the path of functors `p`.
+        q₂I : (σ ∘F ∫-hom η) .F-ob (I , x) ≡ τ .F-ob (I , x)
+        q₂I = funExt⁻ (cong F-ob p) (I , x)
+        q₂J : (σ ∘F ∫-hom η) .F-ob (J , Δ .F-hom f x) ≡ τ .F-ob (J , Δ .F-hom f x)
+        q₂J = funExt⁻ (cong F-ob p) (J , Δ .F-hom f x)
+        -- Unpacked description of the two sides.
+        leftΣ : Σ[ v ∈ El A ] El (B v)
+        leftΣ = SigIso _ _ .fst (Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-ob J (Δ .F-hom f x))
+        rightΣ : Σ[ v ∈ El A ] El (B v)
+        rightΣ = SigIso _ _ .fst (((Δ ⋅ τ) .F-hom f) (Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-ob I x))
+        fst≡ : leftΣ .fst ≡ rightΣ .fst
+        fst≡ =
+          leftΣ .fst                                  ≡⟨ cong fst (secEq (SigIso _ _) _) ⟩
+          Δ .F-hom f x                                ≡⟨ cong (Δ .F-hom f) (sym (cong fst (secEq (SigIso _ _) _))) ⟩
+          Δ .F-hom f (SigIso _ _ .fst
+            (N-ob (Tm'-hom (η , p) M .fst) I x) .fst) ≡⟨ sym (cong fst (secEq (SigIso _ _) _)) ⟩
+          rightΣ .fst                                 ∎
+        snd≡ : PathP (λ i₁ → El (τ .F-ob (J , fst≡ i₁)))
+                (SigIso A (λ x₁ → τ .F-ob (J , x₁)) .fst
+                 (N-ob (Tm'-hom (η , p) M .fst) J (Δ .F-hom f x)) .snd)
+                (SigIso A (λ x₁ → τ .F-ob (J , x₁)) .fst
+                 ((Δ ⋅ τ) .F-hom f (N-ob (Tm'-hom (η , p) M .fst) I x)) .snd)
+        snd≡ = Cubical.Foundations.Prelude.J
+          (λ y eq → PathP (λ i → El (τ .F-ob (J , eq i)))
+            (SigIso _ _ .fst (Tm'-hom (η , p) M .fst .N-ob J (Δ .F-hom f x)) .snd)
+            (SigIso _ _ .fst {!(Δ ⋅ τ) .F-hom f !} .snd) )
+          {!!}
+          fst≡
+
     Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .snd = makeNatTransPath (funExt λ I → funExt λ x →
       -- TODO isn't this the proof that proj is natural?
       cong fst (secEq (SigIso _ _) (x , _)))
@@ -315,7 +365,7 @@ module Internal
     Tm'-F .F-ob (Γ , σ) .fst = Tm' Γ σ
     Tm'-F .F-ob (Γ , σ) .snd = isSetTm' _ _
     Tm'-F .F-hom f = Tm'-hom f
-    Tm'-F .F-id {Γ , σ} = funExt λ M → Tm≡ (funExt λ I → funExt λ x → Tm-id M I x)
+    Tm'-F .F-id {Γ , σ} = funExt λ M → Tm-ext (Tm-id M)
     Tm'-F .F-seq = {!!}
 
   Cat-CwF : CwF PSH (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ''') (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
