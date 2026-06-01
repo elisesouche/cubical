@@ -228,6 +228,18 @@ module Internal
 
     Tm≃Tm' : ∀ Γ σ → Tm' Γ σ ≃ Tm Γ σ
 
+    getPreTm : ∀ {Γ} {σ} → Tm' Γ σ → ∀ I → El (Γ .F-ob I) → El ((Γ ⋅ σ) .F-ob I)
+    getPreTm M = M .fst .N-ob
+
+    TmPathP : ∀ {Γ} {σ} {M M' : Tm' Γ σ} → M .fst ≡ M' .fst → M ≡ M'
+    TmPathP = Σ≡Prop λ pre → Category.isSetHom PSH _ _
+
+    Tm≡ : ∀ {Γ} {σ} {M M' : Tm' Γ σ} → getPreTm M ≡ getPreTm M' → M ≡ M'
+    Tm≡ eq = TmPathP (makeNatTransPath eq)
+
+    Tm-ext : ∀ {Γ} {σ} {M M' : Tm' Γ σ} → (∀ I x → getPreTm M I x ≡ getPreTm M' I x) → M ≡ M'
+    Tm-ext eq = Tm≡ (funExt λ I → funExt λ x → eq _ _)
+
     Tm-fst : ∀ {Γ} {σ} (M : Tm' Γ σ) I x → SigIso _ _ .fst (M .fst .N-ob I x) .fst ≡ x
     Tm-fst {Γ} {σ} M I x i =  M .snd i .N-ob I x
 
@@ -253,10 +265,58 @@ module Internal
         q₁ = cong (λ z → σ .F-ob (I , z)) (Tm-fst M I _)
         q₂ = funExt⁻ (cong F-ob p) (I , x)
 
-    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-hom {I} {J} f = funExt λ x → SigPathP {!!} {!!}
+    Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .fst .NatTrans.N-hom {I} {J} f = funExt λ x → SigPathP
+      (cong (λ t → SigIso _ _ .fst t .fst) {!!})
+      {!!}
     Tm'-hom {Γ , σ} {Δ , τ} (η , p) M .snd = makeNatTransPath (funExt λ I → funExt λ x →
       -- TODO isn't this the proof that proj is natural?
       cong fst (secEq (SigIso _ _) (x , _)))
+
+    Tm'-hom-N-ob-β : ∀ {Γ σ Δ τ}
+      (f@(η , p) : (∫ Ty) [ (Δ , τ) , (Γ , σ) ])
+      (M : Tm' Γ σ)
+      (I : C .Category.ob)
+      (x : El (Δ ⟅ I ⟆)) →
+      SigIso _ _ .fst (Tm'-hom f M .fst .NatTrans.N-ob I x)
+      ≡
+      let
+        Mx  = M .fst .NatTrans.N-ob I (η .NatTrans.N-ob I x)
+        x'  = SigIso _ _ .fst Mx
+        q₁  = cong (λ z → σ .F-ob (I , z)) (Tm-fst M I (η .NatTrans.N-ob I x))
+        q₂  = funExt⁻ (cong F-ob (p)) (I , x)
+      in
+      x , subst El (q₁ ∙ q₂) (x' .snd)
+    Tm'-hom-N-ob-β _ _ _ _ = secEq (SigIso _ _) _
+
+    Tm-id : ∀ {Γ} {σ} (M : Tm' Γ σ) I x →
+        Tm'-hom ((∫ Ty) .Category.id) M .fst .N-ob I x
+      ≡
+        M .fst .N-ob I x
+    Tm-id {Γ} {σ} M I x = SigIso-inj ((Tm'-hom-N-ob-β (Category.id (∫ Ty)) M I x) ∙ ΣPathP ((sym (Tm-fst M I x)) , real-goal))
+      where
+        -- morally this seems trivial... the left member has a `(N-ob
+        -- (Category.id (∫ Ty) {Γ , σ}.fst) I x)` instead of an `x`. The rest is
+        -- just substitutions to make that work.
+        --
+        -- But it is exactly the kind of horror I have struggled with in the
+        -- past. I fear it won't actually be easy.
+        real-goal : PathP (λ i → El (σ .F-ob (I , Tm-fst M I x (~ i))))
+                     (subst El
+                      (cong (λ z → σ .F-ob (I , z))
+                       (Tm-fst M I (N-ob (Category.id (∫ Ty) {Γ , σ} .fst) I x))
+                       ∙ funExt⁻ (cong (λ r → F-ob r) (Category.id (∫ Ty) {Γ , σ} .snd)) (I , x))
+                      (SigIso (Γ .F-ob I) (λ x₁ → σ .F-ob (I , x₁)) .fst
+                       (N-ob (M .fst) I (N-ob (Category.id (∫ Ty) {Γ , σ}.fst) I x)) .snd))
+                     (SigIso (Γ .F-ob I) (λ z → σ .F-ob (I , z)) .fst
+                      (N-ob (M .fst) I x) .snd)
+        real-goal = {!!}
+
+    Tm'-F : Functor (∫ Ty ^op) (SET {!!})
+    Tm'-F .F-ob (Γ , σ) .fst = Tm' Γ σ
+    Tm'-F .F-ob (Γ , σ) .snd = isSetTm' _ _
+    Tm'-F .F-hom f = Tm'-hom f
+    Tm'-F .F-id {Γ , σ} = funExt λ M → Tm≡ (funExt λ I → funExt λ x → Tm-id M I x)
+    Tm'-F .F-seq = {!!}
 
   Cat-CwF : CwF PSH (ℓ-max (ℓ-max (ℓ-max ℓ ℓ') ℓ'') ℓ''') (ℓ-max (ℓ-max ℓ' ℓ'') ℓ''')
   Cat-CwF .CwF.emptyContext = PSH-Terminal
